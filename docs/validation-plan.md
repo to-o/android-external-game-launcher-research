@@ -57,4 +57,5 @@
 ### T006 自动启动原型
 
 - [x] 实现并部署 HDMI 连接边沿监听脚本，动态识别 ID、去抖、固定 Jarn Stage、前台校验、防重复启动；单元自测通过，真机监听进程已运行。
-- [ ] 物理拔插验证自动启动、折叠/息屏及重启后的进程存活；正式版使用 Android DisplayListener 与 Shizuku。
+- [x] 真实 HDMI 拔插：Display 23 -> 断开 -> 31，自动启动 Jarn Stage 成功（T006-R1）。
+- [ ] 自动进入 Apps 而非空 ROM 库、折叠/息屏及重启后的进程存活；正式版使用 Android DisplayListener 与 Shizuku。
