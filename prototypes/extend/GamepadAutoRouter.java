@@ -1,6 +1,9 @@
 package io.github.jqssun.displayextend.job;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import io.github.jqssun.displayextend.Pref;
+import rikka.shizuku.Shizuku;
 import android.hardware.display.DisplayManager;
 import android.hardware.input.IInputManager;
 import android.hardware.input.InputManager;
@@ -24,16 +27,24 @@ import java.util.Map;
 public final class GamepadAutoRouter implements
     DisplayManager.DisplayListener, InputManager.InputDeviceListener {
   private static final int MAX_ATTEMPTS = 3;
+  private final SharedPreferences settings;
   private final DisplayManager displays;
   private final InputManager inputs;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Map<String, String> applied = new HashMap<>();
   private boolean running;
   private int remaining;
+  private final Shizuku.OnBinderReceivedListener binderReceived = () -> handler.post(this::permissionsChanged);
+  private final Shizuku.OnBinderDeadListener binderDead = () -> handler.post(() -> applied.clear());
+  private final Shizuku.OnRequestPermissionResultListener permissionResult = (code, result) -> handler.post(this::permissionsChanged);
+  private final SharedPreferences.OnSharedPreferenceChangeListener settingChanged = (prefs, key) -> {
+    if (Pref.KEY_AUTO_BIND_INPUT.equals(key)) handler.post(this::permissionsChanged);
+  };
   // A product-defined selector may be injected later for multi-HDMI setups.
   private final Runnable reconcileJob = this::reconcile;
 
   public GamepadAutoRouter(Context context) {
+    settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
     displays = context.getSystemService(DisplayManager.class);
     inputs = context.getSystemService(InputManager.class);
   }
@@ -43,6 +54,10 @@ public final class GamepadAutoRouter implements
     running = true;
     displays.registerDisplayListener(this, handler);
     inputs.registerInputDeviceListener(this, handler);
+    settings.registerOnSharedPreferenceChangeListener(settingChanged);
+    Shizuku.addBinderReceivedListenerSticky(binderReceived);
+    Shizuku.addBinderDeadListener(binderDead);
+    Shizuku.addRequestPermissionResultListener(permissionResult);
     schedule();
   }
 
@@ -52,6 +67,10 @@ public final class GamepadAutoRouter implements
     handler.removeCallbacks(reconcileJob);
     displays.unregisterDisplayListener(this);
     inputs.unregisterInputDeviceListener(this);
+    settings.unregisterOnSharedPreferenceChangeListener(settingChanged);
+    Shizuku.removeBinderReceivedListener(binderReceived);
+    Shizuku.removeBinderDeadListener(binderDead);
+    Shizuku.removeRequestPermissionResultListener(permissionResult);
     // Do not remove unknown mappings: existing Extend/manual bindings may coexist.
     applied.clear();
   }
@@ -97,7 +116,8 @@ public final class GamepadAutoRouter implements
   }
 
   private void reconcile() {
-    if (!running || !ShizukuUtils.hasPermission()) return;
+    if (!running || !settings.getBoolean(Pref.KEY_AUTO_BIND_INPUT, true)
+        || !ShizukuUtils.hasPermission()) return;
     try {
       DisplayInfo hdmi = null;
       for (Display display : displays.getDisplays()) {
@@ -135,13 +155,13 @@ public final class GamepadAutoRouter implements
           service.addUniqueIdAssociationByDescriptor(descriptor, target);
           applied.put(descriptor, target);
           State.log("gamepad router: association requested for " + item.getValue().getName());
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
           failed = true;
           State.log("gamepad router: association failed: " + e.getClass().getSimpleName());
         }
       }
       if (failed) retry();
-    } catch (Exception e) {
+    } catch (Exception | LinkageError e) {
       State.log("gamepad router: reconcile failed: " + e.getClass().getSimpleName());
       retry();
     }
