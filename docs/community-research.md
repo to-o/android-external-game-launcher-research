@@ -33,3 +33,13 @@ Android 官方文档说明，连接显示器时可以通过 `ActivityOptions` �
 社区已经实现了关键构件：外接屏应用启动器、游戏前端，以及 Android 的定向显示启动接口。目前没有证据表明存在一个现成方案，已在 SM-F7310 上验证了完整的“电视显示游戏库 → 手柄选择 → 游戏全屏启动 → 返回/拔线恢复”流程。
 
 此前无 LibreDeX 的验证条件仅作为原生能力基线；使用 LibreDeX 或其他系统级手段同样可以满足项目验收要求。尚未完成目标设备的端到端实测。
+
+## 真机方案对照（2026-11-29）
+
+| 项目 | 版本 | 实机结论 |
+|---|---|---|
+| [Argosy](https://github.com/rommapp/argosy-launcher) | v3.1.1 | 安装通过，首次启动落内屏，本地模式在源码禁用，暂不采用（T002） |
+| [Extend](https://github.com/jqssun/android-display-extend) | v0.0.27 | Root Shizuku 与无障碍授权环境下 HDMI 投送 Eden/马里奥通过，Switch Pro 路由日志已确认（T003） |
+| [Jarngreipr](https://github.com/BrianJr03/Jarngreipr) | v4.3.0 | 显式启动 Stage 后切 Deck Apps，模拟按键选择并冷启动两款应用成功；Eden 返回通过，马里奥全局返回待解决（T004/T005） |
+
+当前选择 Extend + Jarn + 自有 ADB 连接监听原型。真实拔插自动启动 Stage 已验证，新版 Deck 优先逻辑已部署但须复测。XDesk、FlipEx、LibreDeX 等仍为备选，未完成本轮对照测试。完整闭环仍未验收。参见 [测试记录](tests/2026-11-29.md) 与 [部署说明](deployment.md)。
