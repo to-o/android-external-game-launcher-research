@@ -74,3 +74,7 @@ fi
 - 正式版考虑 Extend 的 DisplayListener 与 Shizuku 启动机制、可配置目标 Activity、全局返回机制及受控生命周期，避免长期依赖 ADB 轮询。
 
 所有截图默认留在本机，不向公开仓库上传个人应用列表或敏感数据。
+
+## Home 返回补偿原型
+
+`hdmi_home_return.py` 与 `hdmi_autolaunch.py` 放在同一目录。运行 `python3 scripts/hdmi_home_return.py --self-test` 后复制至部署目录。使用 `nohup python3 "$DIR/hdmi_home_return.py" >> "$STATE/home.log" 2>&1 </dev/null &` 并保存 PID 至 `home.pid`。停止前核实 PID 对应此脚本。默认仅允许马里奥和 Eden，重复 `--game 包名` 可配置白名单（替换默认列表）。仅在 HDMI 上的白名单游戏仍在前台时，响应三星 HOME 短按日志并恢复 Jarn，不结束游戏。依赖 Samsung 日志格式，不能替代正式事件接口，真实键测试待完成。
