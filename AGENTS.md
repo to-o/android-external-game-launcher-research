@@ -25,9 +25,10 @@
 
 ## 当前基线
 
-见 [2026-11-29 真机验证](docs/tests/2026-11-29.md)。ADB Shell 外屏全屏启动马里奥已通过；普通 APK 权限、画面实际适配、手柄操作及完整游戏中心流程待验证。
+见 [2026-11-29 真机验证](docs/tests/2026-11-29.md)。Extend 特权外屏投送、Jarn Apps 冷启动 Eden/马里奥、Eden 返回、原版 HDMI 拔插自动启动已通过；新版 Deck 自动切换已部署，真实重连待复测。物理手柄、全局返回、统一 ROM/APK 游戏库及重启存活待验证。
 
 ## HDMI 自动启动原型维护
 
 - `scripts/hdmi_autolaunch.py` 为本地 ADB 监听原型；部署在手机 PRoot 的 `~/.local/share/hdmi-game-center/`，日志在 `~/.local/state/hdmi-game-center/watch.log`。执行测试前先查监听进程和日志，避免重复启动。
-- 监听只在稳定 HDMI 连接边沿打开固定 Jarn Stage；不要在游戏运行期间循环强制切回桌面。动态 ID、实际前台组件、物理热插拔、重启存活必须分别验证。原型不等于正式 Android 自启动服务。
+- 监听只在稳定 HDMI 连接边沿打开 Jarn Stage 并在必要时切换 Deck；不要在游戏运行期间循环强制切回桌面。动态 ID、实际前台组件、物理热插拔、重启存活必须分别验证。原型不等于正式 Android 自启动服务。Apps 由 Jarn 记忆最后标签页，并非强制锁定。
+- 部署、停启及日志检查见 [docs/deployment.md](docs/deployment.md)。更新代码后必须核对 GitHub blob SHA 与实机 git hash-object，记录自测和实际设备结果；不要重复启动 watcher 或把 --once 与常驻监听同时运行。
