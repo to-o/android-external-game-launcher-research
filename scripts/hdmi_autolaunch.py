@@ -22,14 +22,17 @@ def hdmi_ids(data):
                    and "FLAG_TRUSTED" in m.group(3)
                    and int(m.group(2)) > 1})
 
-def foreground(data, display):
+def foreground_component(data, display):
     matches = list(HEADER.finditer(data))
     for i, m in enumerate(matches):
         if int(m.group(1)) == display:
             body = data[m.end():matches[i+1].start() if i+1 < len(matches) else len(data)]
             line = next((line for line in body.splitlines() if "topResumedActivity=" in line), "")
-            return any(name in line for name in FRONTENDS)
-    return False
+            return next((name for name in FRONTENDS if name in line), None)
+    return None
+
+def foreground(data, display):
+    return foreground_component(data, display) is not None
 
 def log(message):
     print(datetime.datetime.now().astimezone().isoformat(timespec="seconds"), message, flush=True)
@@ -45,24 +48,45 @@ def detect(serial):
         raise RuntimeError("display dump incomplete")
     return tuple(hdmi_ids(data))
 
+def show_deck(serial, display):
+    # Deck is not exported; use Jarn's own X (Switch Screen) action.
+    # Apps is persisted by Jarn itself (JarnDeckTabMemory.kt).
+    if display not in detect(serial):
+        return False
+    current = foreground_component(adb(serial, "shell", "dumpsys", "activity", "activities"), display)
+    if current == FRONTENDS[1]:
+        log(f"HDMI {display}: Deck foreground (last tab restored by Jarn)")
+        return True
+    if current != FRONTENDS[0]:
+        log(f"HDMI {display}: Stage not foreground; skip switch")
+        return False
+    adb(serial, "shell", "input", "-d", str(display), "keyevent", "99")
+    for _ in range(4):
+        time.sleep(1)
+        if display not in detect(serial):
+            return False
+        if foreground_component(adb(serial, "shell", "dumpsys", "activity", "activities"), display) == FRONTENDS[1]:
+            log(f"HDMI {display}: verified Deck foreground (last tab restored by Jarn)")
+            return True
+    log(f"HDMI {display}: Deck verification failed; no repeated switch")
+    return False
+
 def launch(serial, display):
     if display not in detect(serial):
         log(f"HDMI {display} vanished; skip")
         return False
     if foreground(adb(serial, "shell", "dumpsys", "activity", "activities"), display):
-        log(f"HDMI {display}: Jarn already foreground")
-        return True
+        return show_deck(serial, display)
     out = adb(serial, "shell", "am", "start", "-W", "--display", str(display),
               "--windowingMode", "1", "-n", COMPONENT)
     log(f"HDMI {display}: " + " | ".join(line.strip() for line in out.splitlines()
                                         if line.startswith(("Status:", "Activity:", "TotalTime:", "Warning:", "Error:"))))
-    for _ in range(3):
+    for _ in range(5):
         time.sleep(1)
         if display not in detect(serial):
             return False
         if foreground(adb(serial, "shell", "dumpsys", "activity", "activities"), display):
-            log(f"HDMI {display}: verified Jarn foreground")
-            return True
+            return show_deck(serial, display)
     log(f"HDMI {display}: foreground verification failed; no repeated launch")
     return False
 
@@ -74,6 +98,7 @@ def self_test():
     assert hdmi_ids('mBaseDisplayInfo=DisplayInfo{"内置屏幕", displayId 0, FLAG_TRUSTED') == []
     assert foreground('Display #23 (activities from top to bottom):\n topResumedActivity=ActivityRecord{abc u0 jr.brian.home/jr.brian.jarnfe.shell.JarnStageActivity t1}\nDisplay #0 (activities from top to bottom):',23)
     assert not foreground('Display #23 (activities from top to bottom):\n topResumedActivity=ActivityRecord{abc u0 game/.Main t1}\nDisplay #0 (activities from top to bottom):\n topResumedActivity=ActivityRecord{abc u0 jr.brian.home/jr.brian.jarnfe.shell.JarnStageActivity t1}',23)
+    assert foreground_component('Display #23 (activities from top to bottom):\n topResumedActivity=ActivityRecord{abc u0 jr.brian.home/jr.brian.jarnfe.shell.JarnDeckActivity t1}',23) == FRONTENDS[1]
     # Two consecutive identical samples required; a missing ADB sample never means unplug.
     def edges(samples):
         stable, candidate, count, added = (), None, 0, []
