@@ -115,10 +115,26 @@ def apply_resolution(serial, display):
     return actual == (1920, 1080)
 
 def on_attach(serial, display):
-    if not apply_resolution(serial, display):
-        log(f"HDMI {display}: resolution not verified; skip launch")
+    # One UI may ignore wm size on a freshly connected display without an activity.
+    # Initialize the frontend before retrying; never force-stop games.
+    ready = apply_resolution(serial, display)
+    shown = launch(serial, display)
+    if not shown:
+        log(f"HDMI {display}: frontend not verified")
         return False
-    return launch(serial, display)
+    for delay in (1, 2, 3):
+        time.sleep(delay)
+        if display not in detect(serial):
+            return False
+        state = adb(serial, "shell", "dumpsys", "activity", "activities")
+        if not foreground(state, display):
+            log(f"HDMI {display}: frontend no longer foreground; skip resolution retry")
+            return ready
+        ready = apply_resolution(serial, display)
+        if ready:
+            return True
+    log(f"HDMI {display}: resolution still not verified after frontend initialization")
+    return False
 
 def self_test():
     assert size_info("Physical size: 3840x2160\nOverride size: 1920x1080") == ((3840,2160),(1920,1080))
