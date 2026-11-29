@@ -2,7 +2,7 @@
 
 > 调研项目：将 Samsung Galaxy Z Flip5 打造成类似 Nintendo Switch 的电视游戏主机，通过 USB-C/HDMI 在外接显示器上独立运行 Android 游戏与模拟器。
 >
-> Research-only repository. It currently contains notes and a plan, not an Android app. Implementation choices are unrestricted.
+> Research and working Python/ADB prototype; no custom Android APK yet. Implementation choices are unrestricted.
 
 ## 项目目标与核心需求（P0）
 
@@ -50,7 +50,9 @@ P0 为核心验收需求；P1/P2 为建议的体验增强项，后续按实际�
 - 此前通过系统命令成功将游戏启动到 HDMI 外屏，内屏保留手机界面。该次测试 LibreDeX 模块仍安装，但会话未启动；移除模块后的完整流程尚未复测。
 - 2026-11-29 真机复测：当前环境下通过 ADB Shell 启动马里奥至 HDMI Display 6 成功，窗口覆盖 2560×1440，手机内屏保留桌面，外屏获得输入焦点。普通 APK 权限、实际游戏画面及手柄操作仍待验证；未核实所有系统模块状态。详见 [真机测试记录](docs/tests/2026-11-29.md)。
 - LibreDeX 移除后的测试仅用于识别系统原生能力，并非方案必须满足的限制。
-- 当前仓库仍为调研和验证计划，尚未编写、构建或安装自有应用。
+- 已实现并部署 Python/ADB HDMI 自动启动原型；未构建自有 Android APK。
+- Extend v0.0.27 + Root Shizuku + Jarngreipr v4.3.0 是当前验证组合：Eden 和独立马里奥 APK 可从 Jarn Apps 冷启动至 HDMI，Eden 返回 Jarn；马里奥全局返回仍待实现。
+- 原版脚本已通过真实拔插（23→断开→31），新版偏向 Deck 并恢复最后标签页（当前 Apps），已部署且当前 Deck 检测通过；新版连接边沿切换待复测。
 
 ## 设备与测试环境
 
@@ -71,6 +73,7 @@ P0 为核心验收需求；P1/P2 为建议的体验增强项，后续按实际�
 - [社区方案调研](docs/community-research.md)
 - [验证计划](docs/validation-plan.md)
 - [真机测试记录（2026-11-29）](docs/tests/2026-11-29.md)
+- [部署与操作说明](docs/deployment.md)
 - [Agent 协作与测试约定](AGENTS.md)
 
 ## 参考资料
@@ -89,4 +92,4 @@ python3 scripts/hdmi_autolaunch.py --once
 python3 scripts/hdmi_autolaunch.py
 ```
 
-原型只在连接边沿启动固定 Jarn Stage，避免游戏中途被抢占。已在目标设备启动监听并识别 ID 23；真实拔插与重启持久化尚未验收。详见 T006。
+原型只在连接边沿启动 Jarn，必要时从 Stage 切到 Deck，恢复 Jarn 记忆的最后一个标签页，避免游戏中途被抢占。真实拔插已通过原版 Stage 启动验证；新版自动切换 Deck、重启持久化仍待验收。运行常驻监听时不要同时执行 --once。详见 [部署说明](docs/deployment.md) 与 T006。
