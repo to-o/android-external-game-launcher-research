@@ -93,3 +93,7 @@ python3 scripts/hdmi_autolaunch.py
 ```
 
 原型只在连接边沿启动 Jarn，必要时从 Stage 切到 Deck，恢复 Jarn 记忆的最后一个标签页，避免游戏中途被抢占。真实拔插已通过原版 Stage 启动验证；新版自动切换 Deck、重启持久化仍待验收。运行常驻监听时不要同时执行 --once。详见 [部署说明](docs/deployment.md) 与 T006。
+
+## HDMI Home 返回补偿（实验原型）
+
+新增 [hdmi_home_return.py](scripts/hdmi_home_return.py)，在 One UI 的 HDMI HOME 系统路由失效时对当前白名单游戏显式恢复 Jarn，不强停游戏。已部署并自测通过；实体按键补偿待验证，详见 T007-R3 与部署文档。
