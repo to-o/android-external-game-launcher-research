@@ -78,3 +78,15 @@ P0 为核心验收需求；P1/P2 为建议的体验增强项，后续按实际�
 - [Android Developers: Support connected displays](https://developer.android.com/develop/adaptive-apps/guides/support-connected-displays)
 - [ExtLaunch (GitHub)](https://github.com/tytydraco/ExtLaunch)
 - [ES-DE Android FAQ](https://gitlab.com/es-de/emulationstation-de/-/blob/master/FAQ-ANDROID.md)
+
+## HDMI 自动进入游戏中心（原型）
+
+新增 [监听脚本](scripts/hdmi_autolaunch.py)，在手机现有本地 ADB 环境运行：
+
+```bash
+python3 scripts/hdmi_autolaunch.py --self-test
+python3 scripts/hdmi_autolaunch.py --once
+python3 scripts/hdmi_autolaunch.py
+```
+
+原型只在连接边沿启动固定 Jarn Stage，避免游戏中途被抢占。已在目标设备启动监听并识别 ID 23；真实拔插与重启持久化尚未验收。详见 T006。
