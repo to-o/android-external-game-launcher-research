@@ -26,3 +26,8 @@
 ## 当前基线
 
 见 [2026-11-29 真机验证](docs/tests/2026-11-29.md)。ADB Shell 外屏全屏启动马里奥已通过；普通 APK 权限、画面实际适配、手柄操作及完整游戏中心流程待验证。
+
+## HDMI 自动启动原型维护
+
+- `scripts/hdmi_autolaunch.py` 为本地 ADB 监听原型；部署在手机 PRoot 的 `~/.local/share/hdmi-game-center/`，日志在 `~/.local/state/hdmi-game-center/watch.log`。执行测试前先查监听进程和日志，避免重复启动。
+- 监听只在稳定 HDMI 连接边沿打开固定 Jarn Stage；不要在游戏运行期间循环强制切回桌面。动态 ID、实际前台组件、物理热插拔、重启存活必须分别验证。原型不等于正式 Android 自启动服务。
