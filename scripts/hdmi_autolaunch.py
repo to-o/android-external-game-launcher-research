@@ -90,7 +90,39 @@ def launch(serial, display):
     log(f"HDMI {display}: foreground verification failed; no repeated launch")
     return False
 
+def size_info(data):
+    physical = re.search(r"Physical size:\s*(\d+)x(\d+)", data)
+    override = re.search(r"Override size:\s*(\d+)x(\d+)", data)
+    if not physical:
+        raise RuntimeError("physical size unavailable")
+    return tuple(map(int, physical.groups())), tuple(map(int, override.groups())) if override else None
+
+def apply_resolution(serial, display):
+    # Only adjust newly attached UHD-class HDMI displays, not inner or virtual screens.
+    if display not in detect(serial):
+        return False
+    physical, override = size_info(adb(serial, "shell", "wm", "size", "-d", str(display)))
+    if physical[0] < 3840 or physical[1] < 2160:
+        return True
+    if override == (1920, 1080):
+        log(f"HDMI {display}: 1080p override already set")
+        return True
+    if display not in detect(serial):
+        return False
+    adb(serial, "shell", "wm", "size", "1920x1080", "-d", str(display))
+    _, actual = size_info(adb(serial, "shell", "wm", "size", "-d", str(display)))
+    log(f"HDMI {display}: 1080p override {'verified' if actual == (1920, 1080) else 'FAILED'} (physical {physical[0]}x{physical[1]})")
+    return actual == (1920, 1080)
+
+def on_attach(serial, display):
+    if not apply_resolution(serial, display):
+        log(f"HDMI {display}: resolution not verified; skip launch")
+        return False
+    return launch(serial, display)
+
 def self_test():
+    assert size_info("Physical size: 3840x2160\nOverride size: 1920x1080") == ((3840,2160),(1920,1080))
+    assert size_info("Physical size: 2560x1440") == ((2560,1440),None)
     assert hdmi_ids('mBaseDisplayInfo=DisplayInfo{"HDMI 屏幕", displayId 23, FLAG_PRESENTATION, FLAG_TRUSTED\n'
                     'mBaseDisplayInfo=DisplayInfo{"内置屏幕", displayId 1, FLAG_PRESENTATION, FLAG_TRUSTED\n'
                     'mBaseDisplayInfo=DisplayInfo{"Virtual", displayId 24, FLAG_PRESENTATION, FLAG_TRUSTED') == [23]
@@ -139,8 +171,8 @@ def main():
     if args.once:
         ids = detect(args.serial)
         log(f"HDMI displays: {ids}")
-        return 0 if ids and all(launch(args.serial, d) for d in ids) else 1
-    log("watch started; launch on stable HDMI connection only")
+        return 0 if ids and all(on_attach(args.serial, d) for d in ids) else 1
+    log("watch started; UHD HDMI 1080p policy on stable connection only")
     stable, candidate, count = (), None, 0
     error = False
     while True:
@@ -156,7 +188,7 @@ def main():
                 log(f"HDMI change {old} -> {stable}")
                 for d in sorted(set(stable) - set(old)):
                     try:
-                        launch(args.serial, d)
+                        on_attach(args.serial, d)
                     except (subprocess.SubprocessError, OSError, RuntimeError) as e:
                         log(f"launch error: {e}")
         except (subprocess.SubprocessError, OSError, RuntimeError) as e:
